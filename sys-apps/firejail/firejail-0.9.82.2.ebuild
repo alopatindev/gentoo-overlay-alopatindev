@@ -1,11 +1,11 @@
-# Copyright 1999-2024 Gentoo Authors
+# Copyright 1999-2026 Gentoo Authors
 # Distributed under the terms of the GNU General Public License v2
 
 EAPI=8
 
-PYTHON_COMPAT=( python3_{10..12} )
+PYTHON_COMPAT=( python3_{12..14} )
 
-inherit toolchain-funcs python-single-r1 linux-info
+inherit flag-o-matic toolchain-funcs python-single-r1 linux-info
 
 DESCRIPTION="Security sandbox for any type of processes"
 HOMEPAGE="https://firejail.wordpress.com/"
@@ -16,12 +16,12 @@ if [[ ${PV} == 9999 ]] ; then
 	inherit git-r3
 else
 	SRC_URI="https://github.com/netblue30/${PN}/releases/download/${PV}/${P}.tar.xz"
-	KEYWORDS="amd64 ~arm arm64 ~x86"
+	KEYWORDS="~amd64 ~arm ~arm64 ~x86"
 fi
 
 LICENSE="GPL-2"
 SLOT="0"
-IUSE="apparmor +chroot contrib +dbusproxy +file-transfer +globalcfg +network +private-home selinux test +userns X"
+IUSE="apparmor +chroot contrib +dbusproxy +file-transfer +network +private-home selinux test +userns X"
 REQUIRED_USE="contrib? ( ${PYTHON_REQUIRED_USE} )"
 # Needs a lot of work to function within sandbox/portage. Can look at the alternative
 # test targets in Makefile too, bug #769731
@@ -39,11 +39,7 @@ DEPEND="
 	sys-libs/libseccomp
 	test? ( dev-tcltk/expect )
 "
-
-PATCHES=(
-	"${FILESDIR}/${PN}-0.9.70-envlimits.patch"
-	#"${FILESDIR}/${PN}-0.9.70-firecfg.config.patch"
-)
+BDEPEND="virtual/pkgconfig"
 
 pkg_setup() {
 	CONFIG_CHECK="~SQUASHFS"
@@ -56,14 +52,6 @@ pkg_setup() {
 src_prepare() {
 	default
 
-	# Our toolchain already sets SSP by default but forcing it causes problems
-	# on arches which don't support it. As for F_S, we again set it by defualt
-	# in our toolchain, but forcing F_S=2 is actually a downgrade if 3 is set.
-	sed -i \
-		-e 's:-fstack-protector-all::' \
-		-e 's:-D_FORTIFY_SOURCE=2::' \
-		src/so.mk src/prog.mk || die
-
 	find -type f -name Makefile -exec sed -i -r -e '/CFLAGS/s: (-O2|-ggdb) : :g' {} + || die
 
 	# Fix up hardcoded paths to templates and docs
@@ -72,25 +60,22 @@ src_prepare() {
 		sed -i -r -e "s:/usr/share/doc/firejail([^-]|\$):/usr/share/doc/${PF}\1:" "${file}" || die
 	done
 
-	# remove compression of man pages
-	sed -i -r -e '/rm -f \$\$man.gz; \\/d; /gzip -9n \$\$man; \\/d; s|\*\.([[:digit:]])\) install -m 0644 \$\$man\.gz|\*\.\1\) install -m 0644 \$\$man|g' Makefile || die
-
 	if use contrib; then
 		python_fix_shebang -f contrib/*.py
 	fi
 }
 
 src_configure() {
+	# bug #937374
+	use elibc_musl && append-cppflags -D_LARGEFILE64_SOURCE
+
 	local myeconfargs=(
 		--disable-fatal-warnings
-		--disable-firetunnel
-		--disable-lts
 		--enable-suid
 		$(use_enable apparmor)
 		$(use_enable chroot)
 		$(use_enable dbusproxy)
 		$(use_enable file-transfer)
-		$(use_enable globalcfg)
 		$(use_enable network)
 		$(use_enable private-home)
 		$(use_enable selinux)
