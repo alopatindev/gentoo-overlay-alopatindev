@@ -350,6 +350,7 @@ PATCHES=(
 	"${FILESDIR}"/${PN}-8.1.0-find-sphinx.patch
 	"${FILESDIR}"/${PN}-10.2.2-optionrom-pass-Wl-no-error-rwx-segments.patch
 	"${FILESDIR}"/${PN}-10.2.3-r1-fix_libnfsv2.patch
+	"${FILESDIR}"/${PN}-10.2.3-zeroize.patch
 )
 
 QA_PREBUILT="

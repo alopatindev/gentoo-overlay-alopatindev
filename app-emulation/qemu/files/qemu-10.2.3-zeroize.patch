@@ -1,0 +1,46 @@
+diff --git a/system/runstate.c b/system/runstate.c
+--- a/system/runstate.c
++++ b/system/runstate.c
+@@ -30,6 +30,8 @@
+ #include "crypto/cipher.h"
+ #include "crypto/init.h"
+ #include "exec/cpu-common.h"
++#include "system/ramblock.h"
++#include "exec/ramlist.h"
+ #include "gdbstub/syscalls.h"
+ #include "hw/boards.h"
+ #include "hw/resettable.h"
+@@ -42,6 +44,7 @@
+ #include "qapi/qapi-commands-run-state.h"
+ #include "qapi/qapi-events-run-state.h"
+ #include "qemu/accel.h"
++#include "qemu/rcu.h"
+ #include "qemu/error-report.h"
+ #include "qemu/job.h"
+ #include "qemu/log.h"
+@@ -955,6 +958,16 @@
+     socket_init();
+ }
+ 
++static void zeroize_ram_blocks(void)
++{
++    RAMBlock *block;
++
++    QLIST_FOREACH_RCU(block, &ram_list.blocks, next) {
++        if (block->host && block->max_length) {
++            explicit_bzero(block->host, block->max_length);
++        }
++    }
++}
+ 
+ void qemu_cleanup(int status)
+ {
+@@ -966,6 +979,8 @@
+      */
+     migration_shutdown();
+ 
++    zeroize_ram_blocks();
++
+     /*
+      * Close the exports before draining the block layer. The export
+      * drivers may have coroutines yielding on it, so we need to clean
